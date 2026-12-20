@@ -2,12 +2,12 @@
 
 **🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo 🤗**](https://huggingface.co/cisl-hf/CooperScene)
 
-![Demo](assets/take_10.gif)
+![Demo](assets/demo_v2.gif)
 
 ## News
 
-
-- **2026-07** 🎉 Paper accepted at **ECCV 2026** — selected for **Oral** presentation!
+- **2026-12** **CooperScene v2** released on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene): 30 scenes at intersections, highway ramps, parking lots and local streets. The 14 intersection scenes of v1 were refined with new poses, labels and camera calibration. v1 is no longer maintained. The code reads both versions, see [Dataset versions](#dataset-versions).
+- **2026-07** 🎉 Paper accepted at **ECCV 2026** — selected as **Spotlight**!
 - **2026-07** Dataset publicly released on the [Data Portal](https://data.ucr.edu/datasets/cooperscene/)
 
 ## Overview
@@ -16,40 +16,35 @@ CooperScene is the first real-world, multi-agent, multi-modal cooperative autono
 dataset with C-V2X communication characterization. It features three connected
 autonomous vehicles (CAVs) and one instrumented infrastructure roadside unit (RSU),
 all equipped with multi-modal sensors and commercial off-the-shelf C-V2X
-communication radios, interacting across diverse real-world traffic scenarios
-including intersections, highway ramps, and parking areas.
+communication radios, interacting across diverse real-world traffic scenarios:
+a signalized intersection, a highway drive with ramps, a parking lot and a local street.
 
-### Key highlights
+### Key highlights (v2)
 
-- **59K** synchronized LiDAR frames across 4 cooperative agents
-- **53K** camera image frames
-- **344K** globally consistent 3D bounding box labels at 10 Hz
-- Real-world C-V2X communication traces (latency, throughput, packet loss, jitter)
-- Centimeter-level localization via GNSS-RTK + spatial-temporal ICP alignment
-- Sub-millisecond sensor synchronization via PTP and hardware triggering
+- **30 scenes**, **15,901** frames at 10 Hz: 14 intersection scenes (infrastructure + 3 CAVs), 7 highway / ramp scenes (2 CAVs), 5 parking-lot and 4 local-street scenes (3 CAVs)
+- **50K** LiDAR sweeps and **44K** camera images
+- **516K** globally consistent 3D bounding boxes with full 3D orientation, one set per frame, in one ENU frame per location
+- Real-world C-V2X communication traces per frame (throughput, jitter, packet loss) and the raw radio logs
+- Centimeter-level localization via GNSS-RTK and a joint multi-agent LiDAR pose graph, with the raw GNSS / INS logs included
+- PTP-synchronized clocks and hardware triggering across all agents and sensors
 
 ### What this repo provides
 
-Everything needed to reproduce **every detection baseline in the paper** — and to
-benchmark your own method against them — on real-world cooperative driving data:
+Code to train and evaluate cooperative 3D detection on CooperScene, for both dataset versions:
 
-- **10 reproduced detection baselines** — 6 cooperative detectors + 4 BEVFusion
-  variants, each shipped as a config + pretrained checkpoint pair in the
-  [Hugging Face model zoo](https://huggingface.co/cisl-hf/CooperScene). One `tools/test.py` command
-  reproduces any number below.
-- **One unified mmengine pipeline** — every model shares the same dataset
-  loader, coordinate conventions, and BEV/3D polygon-IoU AP metric. No
-  per-model forks, no result drift between codebases.
-- **C-V2X network-aware evaluation** — the only benchmark where any model can be
-  evaluated under *measured* C-V2X transmission constraints (async feature
-  delay derived from real throughput traces), alongside the idealized
-  unlimited-bandwidth setting.
-- **Dataset converters + Docker image** — from the raw release to a training-ready
-  setup in two commands.
+- **Detection baselines**: 6 cooperative detectors and 4 BEVFusion variants, each as a config and a pretrained checkpoint in the
+  [Hugging Face model zoo](https://huggingface.co/cisl-hf/CooperScene). The checkpoints and numbers of the paper are for v1. The v2 benchmark is coming soon.
+- **Training and evaluation pipeline**: every model shares the same data loader, coordinate conventions and BEV / 3D AP metric.
+- **C-V2X network-aware evaluation**: any model can be evaluated under a C-V2X bandwidth limit (the shared features are sent at 1.6 Mbit/s,
+  which delays the data of the other agents) as well as with unlimited bandwidth.
+- **Data preparation**: dataset converters and a Docker image, from the downloaded release to a training-ready setup in two commands.
 
 ---
 
 ## Model Zoo — Cooperative 3D Detection
+
+> The numbers of this section and of [Benchmark Result](#benchmark-result) are those of the paper, on **CooperScene v1** (scenes 1 - 14 with the labels of the first release).
+> The v2 benchmark (all 30 scenes) is coming soon. Its tables and checkpoints will be added here.
 
 All models are trained on the CooperScene **train** split and evaluated on the
 **test** split in the all-agent setting (ego + 2 CAVs + RSU, `V+2V+I`), reported
@@ -89,62 +84,81 @@ python tools/test.py assets/ermvp/ermvp.py assets/ermvp/ermvp.pth
 
 ## Data Download & Preparation
 
+### Dataset versions
+
+| | v1 (2026-07) | v2 (2026-12) |
+|---|---|---|
+| scenes | 14 (intersection) | 30 (intersection, highway, ramps, parking lot, local street) |
+| extra files | `metadata.json` | `metadata.json`, `labels_global/`, `calibration.json`, `enu_origin.json`, raw GNSS / INS and C-V2X logs |
+| poses, labels of scenes 1 - 14 | first release | re-estimated poses, re-annotated and reviewed labels |
+
+**The code of this repository reads both.**
+v1 stays available for reproducing the numbers of the paper but is no longer maintained. New work should use v2.
+Results on scenes 1 - 14 are **not** comparable between v1 and v2 (different poses and labels).
+
 ### Download
 
-Public release link
-<https://data.ucr.edu/datasets/cooperscene/>.
+<https://huggingface.co/datasets/cisl-hf/CooperScene>
 
-The benchmark ships in **CooperScene format**:
-`<split>/<take>/<agent>/<frame>.{pcd,yaml}` plus `<frame>_camera0.png` on
-camera-equipped agents. Each take has **4 agents**: agent `0` is LiDAR-only;
-agents `1–3` also carry a front camera.
-
-```
-cooperscene/
-├── train/
-│   ├── 1/                    # take id
-│   │   ├── 0/                # agent 0 — LiDAR only
-│   │   │   ├── 481260.pcd
-│   │   │   ├── 481260.yaml   # pose + GT bboxes
-│   │   │   └── ...
-│   │   ├── 1/                # agent 1 — LiDAR + front camera
-│   │   │   ├── 481260.pcd
-│   │   │   ├── 481260.yaml
-│   │   │   └── 481260_camera0.png
-│   │   ├── 2/  3/            # other agents — same layout as agent 1
-│   ├── 2/  3/  ...           # other takes — same 4-agent layout
-├── validate/
-├── test/
-└── mcap/                     # per-take MCAP recordings (LiDAR + camera + throughput)
-    ├── 1.mcap
-    ├── 2.mcap
-    └── ...
+```bash
+pip install -U huggingface_hub
+hf download cisl-hf/CooperScene --repo-type dataset --local-dir $DATA_DIR \
+    --include "train/*" "validate/*" "test/*" "splits.json"
+cd $DATA_DIR
+for f in train/*.zip validate/*.zip test/*.zip; do unzip -q "$f"; done
 ```
 
-> The `mcap/` recordings are distributed separately and are **not** part of the
-> core `train/`/`validate/`/`test/` archive — they are only needed for raw replay
-> /visualization, not for training or evaluation.
+Mini set (2.5 GB: 180 frames from nine scenes of all scene types, same layout), for a quick test of the pipeline:
 
-A **mini set** of 180 contiguous frames (120 train / 30 validate / 30 test) 
-is shipped alongside the full release for pipeline smoke tests — same `<split>/<take>/<agent>/<frame>` layout.
+```bash
+hf download cisl-hf/CooperScene mini.zip --repo-type dataset --local-dir $DATA_DIR
+cd $DATA_DIR && unzip -q mini.zip
+```
+
+`DATA_FORMAT.md` of the dataset describes every file and every field. After unpacking:
+
+```
+$DATA_DIR/
+├── 1/ ... 30/                    scene id
+│   ├── 0/  1/  2/  3/            agent id (0 = infrastructure, 1 - 3 = CAVs)
+│   │   ├── <frame>.pcd           LiDAR point cloud
+│   │   ├── <frame>_camera0.png   camera image
+│   │   ├── <frame>.yaml          pose and labels (OPV2V format)
+│   │   └── metadata.json         time stamps, GNSS / INS, C-V2X measurements
+│   ├── labels_global/            all labels of every frame
+│   ├── calibration.json          camera calibration
+│   └── enu_origin.json           origin of the ENU frame
+└── splits.json                   official train / val / test split
+```
+
+All poses and boxes are in **ENU** (one origin per location), in the OPV2V convention: `lidar_pose` and `vehicles.<id>.location / angle`
+are global. A box is brought into the LiDAR frame of an agent with the inverse of that agent's `lidar_pose`.
+Scenes 15 - 21 have two vehicles and scenes 15 - 30 no infrastructure unit, so the number of agents of a sample varies between 2 and 4.
+
+<details><summary>v1 layout</summary>
+
+```
+cooperscene/                          v1
+├── train/ validate/ test/
+│   └── <scene>/<agent>/<tick>.{pcd,yaml}, <tick>_camera0.png, metadata.json
+└── mcap/<scene>.mcap
+```
+</details>
 
 ### Data preparation
 
 All models run on the mmengine pipeline and need `.pkl` index files plus `.bin`
-point clouds. Run the converter **once** with `--convert-pcd` (writes a `.bin`
-next to every `.pcd`); drop the flag on later runs. `--data-root` must contain
-`train/`, `validate/`, `test/`.
-
+point clouds. Run the converter **once** with `--convert-pcd` and drop the flag on later runs.
+`--data-root` is the dataset folder (v2: contains `splits.json`, v1: contains `train/`, `validate/`, `test/`).
+`--out-dir` (default: the data root) receives the index files, `--bin-dir` (default: next to every `.pcd`) the point clouds.
 
 ```bash
 python tools/dataset_converters/coop_data_converter.py \
     --data-root /path/to/cooperscene \
     --convert-pcd
-# -> <data-root>/cooperscene_coop_infos_{train,val,test}.pkl
+# -> <out-dir>/cooperscene_coop_infos_{train,val,test}.pkl
 ```
-
 **Single-agent BEVFusion**:
-
 ```bash
 python tools/dataset_converters/data_converter.py \
     --data-root /path/to/cooperscene \
@@ -152,9 +166,7 @@ python tools/dataset_converters/data_converter.py \
     --convert-pcd
 # -> <out-dir>/cooperscene_infos_{train,val,test}.pkl
 ```
-
 ---
-
 ## Quick Start
 
 ### Docker
@@ -274,7 +286,7 @@ Common parameters you'll override most often:
 |---|---|
 | `train_dataloader.batch_size` | per-GPU batch (default 4) |
 | `train_dataloader.num_workers` | worker processes (default 4) |
-| `*_dataloader.dataset.data_root` | dataset root containing `train/`, `validate/`, `test/` (default `data/cooperscene`) |
+| `*_dataloader.dataset.data_root` | dataset root (v2: the folder with `splits.json`, v1: the folder with `train/`, `validate/`, `test/`, default `data/cooperscene`) |
 | `*_dataloader.dataset.ann_file` | `.pkl` index for that split (e.g. `cooperscene_coop_infos_val.pkl`) |
 | `optim_wrapper.optimizer.lr` | base learning rate (per-config) |
 | `train_cfg.max_epochs` | total epochs (per-config) |
@@ -364,6 +376,12 @@ over C-V2X. **Bold** marks the best result per column within each method.
 
 ---
 
+## Coming soon
+
+- **v2 model zoo**: benchmark tables and checkpoints trained on all 30 scenes
+- **HD map** annotations
+- **Occupancy** labels
+
 ## Citation
 
 ```bibtex
@@ -380,9 +398,9 @@ over C-V2X. **Bold** marks the best result per column within each method.
 This project uses a dual-license model:
 
 - **Code** — everything in this repository is released under the [MIT License](LICENSE).
-- **Dataset** — all CooperScene dataset files distributed via the
-  [data portal](https://data.ucr.edu/datasets/cooperscene/) (including `mini.zip`
-  and the full dataset archives) are released under the
+- **Dataset** — all CooperScene dataset files distributed via
+  [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene) (including `mini.zip`
+  and the scene archives) are released under the
   [CC BY-NC-SA 4.0 License](DATA_LICENSE).
 
 ## Acknowledgements
