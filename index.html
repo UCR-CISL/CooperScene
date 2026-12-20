@@ -42,7 +42,7 @@
           <a class="navbar-item" href="#data-preview">Data Preview</a>
           <a class="navbar-item" href="#overview">Overview</a>
           <a class="navbar-item" href="#benchmark">Benchmark</a>
-          <a class="navbar-item" href="https://data.ucr.edu/datasets/cooperscene/#downloads-section" data-download-counter="full-dataset">Download</a>
+          <a class="navbar-item" href="#download">Download</a>
           <a class="navbar-item" href="#citation">Citation</a>
         </div>
       </div>
@@ -132,10 +132,10 @@
     <div class="video-layer">
       <div class="video-frame">
         <video class="hero-bg-video" autoplay muted loop playsinline
-               data-src="static/take_6.mp4"></video>
+               data-src="static/demo_v2.mp4"></video>
         <div class="video-mobile">
-          <video autoplay muted loop playsinline data-src="static/take_6_left.mp4"></video>
-          <video autoplay muted loop playsinline data-src="static/take_6_right.mp4"></video>
+          <video autoplay muted loop playsinline data-src="static/demo_v2_left.mp4"></video>
+          <video autoplay muted loop playsinline data-src="static/demo_v2_right.mp4"></video>
         </div>
         <div class="video-title">
           <h1>CooperScene</h1>
@@ -157,7 +157,7 @@
           CooperScene is the first real-world, multi-agent, multi-modal cooperative autonomy dataset
           with C-V2X communication characterization. It is organized into diverse real-world scenes&mdash;spanning
           urban intersection, freeway ramp, local street, and parking lot&mdash;that introduce
-          different traffic and occlusion patterns. In urban intersection scnario, our data involves three connected autonomous
+          different traffic and occlusion patterns. In urban intersection scenario, our data involves three connected autonomous
           vehicles and one instrumented infrastructure roadside unit, all equipped with
           multi-modal sensors and commercial C-V2X communication radios.
         </p>
@@ -172,15 +172,15 @@
       <!-- Stats -->
       <div class="stats-grid">
         <div class="stat-card">
-          <span class="stat-number">59K</span>
+          <span class="stat-number">50K</span>
           <span class="stat-label">Synchronized LiDAR Frames</span>
         </div>
         <div class="stat-card">
-          <span class="stat-number">53K</span>
+          <span class="stat-number">44K</span>
           <span class="stat-label">Image Frames</span>
         </div>
         <div class="stat-card">
-          <span class="stat-number">344K</span>
+          <span class="stat-number">516K</span>
           <span class="stat-label">3D Bounding Box Labels</span>
         </div>
         <div class="stat-card">
@@ -201,7 +201,7 @@
               <h4>Multi-Agent Cooperative Scenes</h4>
             </div>
             <p>High-quality interactive scenes from three vehicles and one infrastructure agent across diverse real-world
-              urban intersection scenarios.</p>
+              urban intersection, freeway ramp, parking lot and local street scenarios.</p>
           </div>
         </div>
         <div class="column is-4">
@@ -212,7 +212,7 @@
               </div>
               <h4>C-V2X Communication</h4>
             </div>
-            <p>Real-world C-V2X network traces including latency, throughput, packet loss rate and jitter &mdash;
+            <p>Real-world C-V2X network traces including throughput, packet loss rate and jitter &mdash;
               bridging wireless networking and autonomous driving research.</p>
           </div>
         </div>
@@ -236,8 +236,7 @@
               </div>
               <h4>Centimeter-Level Localization</h4>
             </div>
-            <p>GNSS-RTK positioning with spatial-temporal ICP alignment achieving an average RMSE of 0.2m across all
-              agents.</p>
+            <p>GNSS-RTK positioning and a joint multi-agent LiDAR pose graph place all agents in one global frame.</p>
           </div>
         </div>
         <div class="column is-4">
@@ -275,6 +274,7 @@
     <div class="container is-max-desktop">
       <h2 class="title is-3 has-text-centered">Benchmark</h2>
       <div class="section-divider"></div>
+      <p class="has-text-centered is-size-6 has-text-grey-dark">Results on CooperScene v1 (14 intersection scenes). The v2 benchmark is coming soon.</p>
 
       <!-- <div class="content has-text-justified mb-5">
         <p>
@@ -914,12 +914,12 @@
             </div>
             <h4>Mini Set</h4>
             <!-- <p>A curated mini set of scenes for quick exploration, with multi-agent LiDAR, camera, and 3D annotations.</p> -->
-            <a class="button is-success is-rounded" href="https://data.ucr.edu/datasets/cooperscene/mini.zip" target="_blank"
+            <a class="button is-success is-rounded" href="https://huggingface.co/datasets/cisl-hf/CooperScene/resolve/main/mini.zip" target="_blank"
               data-download-counter="mini-set">
               <span class="icon"><i class="fas fa-download"></i></span>
               <span>Download</span>
             </a>
-            <p class="is-size-7 has-text-grey mt-2">~2.9 GB</p>
+            <p class="is-size-7 has-text-grey mt-2">~2.5 GB</p>
           </div>
         </div>
         <!-- Full Dataset -->
@@ -931,12 +931,12 @@
             <h4>Full Dataset</h4>
             <!-- <p>Complete CooperScene dataset split into downloadable chunks. Includes train/val/test splits with all
               modalities.</p> -->
-            <a class="button is-link is-rounded" href="https://data.ucr.edu/datasets/cooperscene/" target="_blank"
+            <a class="button is-link is-rounded" href="https://huggingface.co/datasets/cisl-hf/CooperScene" target="_blank"
               data-download-counter="full-dataset">
               <span class="icon"><i class="fas fa-download"></i></span>
               <span>Download</span>
             </a>
-            <p class="is-size-7 has-text-grey mt-2">~94.3 GB</p>
+            <p class="is-size-7 has-text-grey mt-2">~221 GB</p>
           </div>
         </div>
         <!-- MCAP Files -->
@@ -947,12 +947,12 @@
             </div>
             <h4>Visualization</h4>
             <!-- <p>Pre-packaged MCAP files for Foxglove Studio. Browse data interactively without processing raw files.</p> -->
-            <a class="button is-rounded" style="background-color: #9b59b6; color: #fff;" href="https://data.ucr.edu/datasets/cooperscene/"
+            <a class="button is-rounded" style="background-color: #9b59b6; color: #fff;" href="https://huggingface.co/datasets/cisl-hf/CooperScene/tree/main/mcap"
               target="_blank" data-download-counter="mcap">
               <span class="icon"><i class="fas fa-download"></i></span>
               <span>Download</span>
             </a>
-            <p class="is-size-7 has-text-grey mt-2">~90.9 GB</p>
+            <p class="is-size-7 has-text-grey mt-2">~23 GB</p>
           </div>
         </div>
       </div>
