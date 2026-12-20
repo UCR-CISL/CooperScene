@@ -20,6 +20,11 @@ import mmengine
 import numpy as np
 from tqdm import tqdm
 
+import sys
+sys.path.insert(0, osp.dirname(osp.abspath(__file__)))
+from release_layout import (agent_dirs, camera_from_yaml,  # noqa: E402
+                            data_version, split_scenes)
+
 
 def get_rotation_matrix(roll: float, yaw: float, pitch: float) -> np.ndarray:
     """Get rotation matrix from Euler angles (in degrees).
@@ -47,18 +52,6 @@ def get_rotation_matrix(roll: float, yaw: float, pitch: float) -> np.ndarray:
         [s_y * c_p, s_y * s_p * s_r + c_y * c_r, -s_y * s_p * c_r + c_y * s_r],
         [s_p,       -c_p * s_r,                   c_p * c_r],
     ])
-
-
-# Coordinate conversion: CARLA lidar frame (X-forward, Y-right, Z-up)
-# to CV camera convention (X-right, Y-down, Z-forward).
-# This is needed because BEVFusion's DepthLSSTransform expects
-# lidar2cam in CV convention where Z is the depth axis.
-CARLA_TO_CV_CAM = np.array([
-    [0, 1, 0, 0],   # cam_X = lidar_Y (right)
-    [0, 0, -1, 0],  # cam_Y = -lidar_Z (down)
-    [1, 0, 0, 0],   # cam_Z = lidar_X (forward = depth)
-    [0, 0, 0, 1]
-], dtype=np.float64)
 
 
 def transform_world_to_ego(
@@ -211,7 +204,7 @@ def convert_pcd_to_bin(pcd_path: str, bin_path: str) -> bool:
 def process_single_yaml(
     yaml_path: str,
     data_root: str,
-    split: str,
+    scene_dir: str,
     scenario: str,
     agent_id: str,
     timestamp: str,
@@ -224,7 +217,7 @@ def process_single_yaml(
     Args:
         yaml_path: Path to yaml file.
         data_root: Root path of the dataset.
-        split: Dataset split (train/validate/test).
+        scene_dir: Scene folder relative to data_root.
         scenario: Scenario name.
         agent_id: Agent ID.
         timestamp: Timestamp string.
@@ -248,19 +241,19 @@ def process_single_yaml(
     # fall back to a .bin next to the .pcd, then the .pcd itself.
     lidar_path = None
     if bin_dir is not None:
-        ext_bin = osp.join(bin_dir, split, scenario, agent_id,
+        ext_bin = osp.join(bin_dir, scene_dir, agent_id,
                            f'{timestamp}.bin')
         if osp.exists(ext_bin):
             lidar_path = ext_bin  # absolute path into the shared bin tree
     if lidar_path is None:
-        bin_path = osp.join(data_root, split, scenario, agent_id,
+        bin_path = osp.join(data_root, scene_dir, agent_id,
                             f'{timestamp}.bin')
         pts_filename = f'{timestamp}.bin' if osp.exists(bin_path) \
             else f'{timestamp}.pcd'
-        pts_path = osp.join(data_root, split, scenario, agent_id, pts_filename)
+        pts_path = osp.join(data_root, scene_dir, agent_id, pts_filename)
         if not osp.exists(pts_path):
             return None
-        lidar_path = osp.join(split, scenario, agent_id, pts_filename)
+        lidar_path = osp.join(scene_dir, agent_id, pts_filename)
 
     # Ego lidar pose: [x, y, z, roll, yaw, pitch]
     ego_pose = meta.get('lidar_pose', meta.get('true_ego_pos'))
@@ -292,27 +285,20 @@ def process_single_yaml(
         # Check if camera image exists
         cam_img_filename = f'{timestamp}_{cam_id}.png'
         cam_img_path = osp.join(
-            data_root, split, scenario, agent_id, cam_img_filename)
+            data_root, scene_dir, agent_id, cam_img_filename)
         if not osp.exists(cam_img_path):
             continue
 
-        # CooperScene extrinsic is lidar2cam in CARLA convention
-        # Convert to CV camera convention for BEVFusion
-        extrinsic_carla = np.array(
-            cam_data['extrinsic'], dtype=np.float64)
-        lidar2cam = (CARLA_TO_CV_CAM @ extrinsic_carla).astype(
-            np.float32)
-
-        # Intrinsic is standard 3x3 pinhole matrix, no conversion needed
-        cam2img = np.array(
-            cam_data['intrinsic'], dtype=np.float32)
+        # lidar2cam in the camera convention (z = depth)
+        lidar2cam, cam2img, distortion = camera_from_yaml(cam_data)
 
         images[cam_id] = {
-            'img_path': osp.join(
-                split, scenario, agent_id, cam_img_filename),
-            'lidar2cam': lidar2cam.tolist(),
-            'cam2img': cam2img.tolist(),
+            'img_path': osp.join(scene_dir, agent_id, cam_img_filename),
+            'lidar2cam': lidar2cam,
+            'cam2img': cam2img,
         }
+        if distortion is not None:
+            images[cam_id]['distortion'] = distortion
 
     if images:
         info['images'] = images
@@ -373,24 +359,21 @@ def create_cooperscene_infos(
     os.makedirs(out_dir, exist_ok=True)
 
     for split in splits:
-        split_path = osp.join(data_root, split)
-        if not osp.exists(split_path):
-            print(f'Skip {split}, not found at {split_path}')
+        scenes = split_scenes(data_root, split)
+        if scenes is None:
+            print(f'Skip {split}, not found in {data_root}')
             continue
 
         print(f'\nProcessing {split}...')
 
         # Collect all yaml files
         yaml_files = []
-        scenarios = [d for d in os.listdir(split_path)
-                    if osp.isdir(osp.join(split_path, d))]
 
-        for scenario in scenarios:
-            scenario_path = osp.join(split_path, scenario)
+        for scenario, scene_dir, keep in scenes:
+            scenario_path = osp.join(data_root, scene_dir)
 
             # Get all agents
-            agents = [d for d in os.listdir(scenario_path)
-                     if osp.isdir(osp.join(scenario_path, d))]
+            agents = agent_dirs(scenario_path)
 
             for agent_id in agents:
                 # Only vehicles 1/2/3 act as single-agent ego. Agent 0 is the
@@ -407,8 +390,12 @@ def create_cooperscene_infos(
                         not f.startswith('data_protocol') and
                         not f.endswith('_additional.yaml')):
                         timestamp = f.replace('.yaml', '')
+                        if not keep(timestamp):
+                            continue
                         yaml_path = osp.join(agent_path, f)
-                        yaml_files.append((yaml_path, scenario, agent_id, timestamp))
+                        yaml_files.append(
+                            (yaml_path, scenario, scene_dir, agent_id,
+                             timestamp))
 
         print(f'Found {len(yaml_files)} annotation files')
 
@@ -417,7 +404,8 @@ def create_cooperscene_infos(
         if convert_pcd and bin_dir is None:
             print('Converting PCD to BIN...')
             pcd_files = []
-            for yaml_path, scenario, agent_id, timestamp in yaml_files:
+            for yaml_path, scenario, scene_dir, agent_id, timestamp \
+                    in yaml_files:
                 agent_path = osp.dirname(yaml_path)
                 pcd_path = osp.join(agent_path, f'{timestamp}.pcd')
                 bin_path = osp.join(agent_path, f'{timestamp}.bin')
@@ -434,13 +422,12 @@ def create_cooperscene_infos(
 
         # Process yaml files
         infos = []
-        for idx, (yaml_path, scenario, agent_id, timestamp) in enumerate(
-            tqdm(yaml_files, desc='Processing annotations')
-        ):
+        for idx, (yaml_path, scenario, scene_dir, agent_id, timestamp) \
+                in enumerate(tqdm(yaml_files, desc='Processing annotations')):
             info = process_single_yaml(
                 yaml_path=yaml_path,
                 data_root=data_root,
-                split=split,
+                scene_dir=scene_dir,
                 scenario=scenario,
                 agent_id=agent_id,
                 timestamp=timestamp,
@@ -462,6 +449,7 @@ def create_cooperscene_infos(
                 'categories': {'vehicle': 0},  # Required by KittiMetric
                 'dataset': 'CooperScene',
                 'info_version': '1.0',
+                'data_version': data_version(data_root),
             }
         }
         out_path = osp.join(out_dir, f'cooperscene_infos_{out_split}.pkl')

@@ -1,10 +1,13 @@
 """Build CooperScene train+val coop pkls with infra agent 0 as cooperator
 but only vehicles 1/2/3 ever taking the ego role.
 
-Reads from <data_root>/{train,validate}/<scenario>/<agent>/<timestamp>.{pcd,yaml}
-Writes:
-    <data_root>/cooperscene_coop_infos_train.pkl
-    <data_root>/cooperscene_coop_infos_val.pkl
+Reads either release layout (see release_layout.py):
+    v1  <data_root>/{train,validate,test}/<scene>/<agent>/<frame>.{pcd,yaml}
+    v2  <data_root>/<scene>/<agent>/<frame>.{pcd,yaml} + <data_root>/splits.json
+Writes (to --out-dir, default <data_root>):
+    cooperscene_coop_infos_train.pkl
+    cooperscene_coop_infos_val.pkl
+    cooperscene_coop_infos_test.pkl
 
 Each (scenario, timestamp) produces 3 samples — one per vehicle ego, with
 the other 2 vehicles + agent 0 (infra) as cooperators.
@@ -29,6 +32,8 @@ import sys
 _HERE = osp.dirname(osp.abspath(__file__))
 sys.path.insert(0, _HERE)
 from data_converter import parse_cooperscene_vehicle, convert_pcd_to_bin  # noqa: E402
+from release_layout import (agent_dirs, camera_from_yaml,  # noqa: E402
+                            data_version, load_splits, split_scenes)
 
 EGO_CANDIDATE_IDS = ('1', '2', '3')
 
@@ -37,7 +42,7 @@ EGO_CANDIDATE_IDS = ('1', '2', '3')
 COM_RANGE = 70.0
 
 
-# Per-vehicle camera calibration (front camera, "camera0").
+# Camera calibration of the v1 release (v2 has it in every frame yaml).
 # Source: SensorPlatform/utils/constants.py (CALIBRATION).
 # `intrinsic` is the 3x3 pinhole matrix; `T_lidar_to_cam` is the 4x4
 # lidar->camera transform already in CV convention (X right, Y down,
@@ -85,51 +90,56 @@ AGENT_CALIBRATION = {
 }
 
 
-def _extract_images_for_ts(meta, split, scenario, agent_id, timestamp,
-                           data_root):
+def _extract_images_for_ts(meta, scene_dir, agent_id, timestamp,
+                           data_root, calib_in_yaml):
     """Per-agent `images` dict (img_path, lidar2cam, cam2img). CooperScene
-    release ships front camera frames as `<ts>_camera0.png` for vehicle
-    agents {1, 2, 3}; intrinsic / extrinsic are not in the yaml so we
-    look them up from `AGENT_CALIBRATION`. Agent 0 (LiDAR-only RSU) has
-    no entry and returns an empty dict."""
+    ships front camera frames as `<ts>_camera0.png` for agents {1, 2, 3}.
+    The calibration comes from the frame yaml (v2) or from
+    `AGENT_CALIBRATION` (v1)."""
     images = {}
-    calib = AGENT_CALIBRATION.get(str(agent_id))
-    if calib is None:
-        return images
+    distortion = None
+    if calib_in_yaml:
+        cam = meta.get('camera0')
+        if not cam or 'extrinsic' not in cam or 'intrinsic' not in cam:
+            return images
+        lidar2cam, cam2img, distortion = camera_from_yaml(cam)
+    else:
+        calib = AGENT_CALIBRATION.get(str(agent_id))
+        if calib is None:
+            return images
+        lidar2cam, cam2img = calib['lidar2cam'], calib['intrinsic']
     cam_img_filename = f'{timestamp}_camera0.png'
     cam_img_path = osp.join(
-        data_root, split, scenario, agent_id, cam_img_filename)
+        data_root, scene_dir, agent_id, cam_img_filename)
     if not osp.exists(cam_img_path):
         return images
     images['camera0'] = {
-        'img_path': osp.join(
-            split, scenario, agent_id, cam_img_filename),
-        'lidar2cam': calib['lidar2cam'],
-        'cam2img': calib['intrinsic'],
+        'img_path': osp.join(scene_dir, agent_id, cam_img_filename),
+        'lidar2cam': lidar2cam,
+        'cam2img': cam2img,
     }
+    if distortion is not None:
+        images['camera0']['distortion'] = distortion
     return images
-
-
-def _list_subdirs(p):
-    return [d for d in os.listdir(p) if osp.isdir(osp.join(p, d))]
 
 
 def build_split(data_root: str, split: str, out_path: str,
                 convert_pcd: bool = False,
                 bin_dir: str = None) -> int:
-    split_path = osp.join(data_root, split)
-    if not osp.exists(split_path):
+    scenes = split_scenes(data_root, split)
+    if scenes is None:
         print(f'  SKIP {split}, not found')
         return 0
+    calib_in_yaml = load_splits(data_root) is not None
 
     # group: {(scenario, timestamp): [(yaml_path, agent_id)]}
     groups = defaultdict(list)
-    scenarios = sorted(_list_subdirs(split_path))
-    print(f'[{split}] {len(scenarios)} scenarios: {scenarios}')
+    scene_dirs = {scenario: scene_dir for scenario, scene_dir, _ in scenes}
+    print(f'[{split}] {len(scenes)} scenarios: {sorted(scene_dirs)}')
 
-    for scenario in scenarios:
-        scen_p = osp.join(split_path, scenario)
-        for agent_id in sorted(_list_subdirs(scen_p)):
+    for scenario, scene_dir, keep in scenes:
+        scen_p = osp.join(data_root, scene_dir)
+        for agent_id in agent_dirs(scen_p):
             agent_p = osp.join(scen_p, agent_id)
             for f in os.listdir(agent_p):
                 if (f.endswith('.yaml')
@@ -137,6 +147,8 @@ def build_split(data_root: str, split: str, out_path: str,
                         and not f.endswith('_additional.yaml')
                         and not f.endswith('_separate.yaml')):
                     timestamp = f[:-5]
+                    if not keep(timestamp):
+                        continue
                     groups[(scenario, timestamp)].append(
                         (osp.join(agent_p, f), agent_id))
 
@@ -148,6 +160,7 @@ def build_split(data_root: str, split: str, out_path: str,
     for (scenario, timestamp), entries in tqdm(
             sorted(groups.items()), desc=f'{split}'):
         # Parse every agent at this (scenario, timestamp)
+        scene_dir = scene_dirs[scenario]
         agent_data = []
         for yaml_path, agent_id in entries:
             try:
@@ -168,12 +181,12 @@ def build_split(data_root: str, split: str, out_path: str,
             # tree); pkl lidar_path stays relative when .bin is next to
             # .pcd, and becomes absolute when --bin-dir is in use.
             pcd_filename = f'{timestamp}.pcd'
-            pcd_abs = osp.join(split_path, scenario, agent_id, pcd_filename)
+            pcd_abs = osp.join(data_root, scene_dir, agent_id, pcd_filename)
             inplace_bin = osp.join(
-                split_path, scenario, agent_id, f'{timestamp}.bin')
+                data_root, scene_dir, agent_id, f'{timestamp}.bin')
             if bin_dir is not None:
                 external_bin = osp.join(
-                    bin_dir, split, scenario, agent_id, f'{timestamp}.bin')
+                    bin_dir, scene_dir, agent_id, f'{timestamp}.bin')
                 if convert_pcd and osp.exists(pcd_abs) \
                         and not osp.exists(external_bin):
                     os.makedirs(osp.dirname(external_bin), exist_ok=True)
@@ -198,12 +211,13 @@ def build_split(data_root: str, split: str, out_path: str,
                     continue
 
             images = _extract_images_for_ts(
-                meta, split, scenario, agent_id, timestamp, data_root)
+                meta, scene_dir, agent_id, timestamp, data_root,
+                calib_in_yaml)
             agent_data.append({
                 'agent_id': agent_id,
                 'ego_pose': pose,
                 'lidar_path': osp.join(
-                    split, scenario, agent_id, pts_filename),
+                    scene_dir, agent_id, pts_filename),
                 'meta': meta,
                 'images': images,
             })
@@ -273,7 +287,9 @@ def build_split(data_root: str, split: str, out_path: str,
                             'lidar_path': c['lidar_path'],
                             'num_pts_feats': 4,
                         },
-                        'images': c['images'],
+                        # copy: img_path is prefixed in place later
+                        'images': {k: dict(v)
+                                   for k, v in c['images'].items()},
                     }
                     for c in cooperators
                 ],
@@ -288,6 +304,7 @@ def build_split(data_root: str, split: str, out_path: str,
             'categories': {'vehicle': 0},
             'dataset': 'CooperScene',
             'info_version': '1.0',
+            'data_version': data_version(data_root),
             'cooperative': True,
         },
     }, out_path)
@@ -299,12 +316,16 @@ def parse_args():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument('--data-root', required=True,
                     help='e.g. /workspace/data/Cooperscene/release/250928_cooperscene')
+    ap.add_argument('--out-dir', default=None,
+                    help='Where the info pkls are written'
+                         ' (default: --data-root).')
     ap.add_argument('--convert-pcd', action='store_true',
                     help='Convert each .pcd to .bin so mmdet3d'
                          ' LoadPointsFromFile (bevfusion path) can read it.')
     ap.add_argument('--bin-dir', default=None,
                     help='Optional output dir for the converted .bin files'
-                         ' (mirrors <split>/<scenario>/<agent>/ tree). When'
+                         ' (mirrors the scene / agent tree of the release).'
+                         ' When'
                          ' unset, .bin lives next to the .pcd.')
     return ap.parse_args()
 
@@ -314,12 +335,14 @@ def main():
     dr = args.data_root
     cp = args.convert_pcd
     bd = args.bin_dir
+    od = args.out_dir or dr
+    os.makedirs(od, exist_ok=True)
     build_split(dr, 'train',
-                osp.join(dr, 'cooperscene_coop_infos_train.pkl'), cp, bd)
+                osp.join(od, 'cooperscene_coop_infos_train.pkl'), cp, bd)
     build_split(dr, 'validate',
-                osp.join(dr, 'cooperscene_coop_infos_val.pkl'), cp, bd)
+                osp.join(od, 'cooperscene_coop_infos_val.pkl'), cp, bd)
     build_split(dr, 'test',
-                osp.join(dr, 'cooperscene_coop_infos_test.pkl'), cp, bd)
+                osp.join(od, 'cooperscene_coop_infos_test.pkl'), cp, bd)
 
 
 if __name__ == '__main__':
