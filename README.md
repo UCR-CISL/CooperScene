@@ -2,7 +2,7 @@
 
 **🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo 🤗**](https://huggingface.co/cisl-hf/CooperScene)
 
-![Demo](assets/demo_v2.gif)
+![Demo](assets/demo.gif)
 
 ## News
 
