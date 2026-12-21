@@ -265,7 +265,7 @@ document.addEventListener('DOMContentLoaded', function () {
         total += counts[i];
       }
       downloadTotalEl.textContent = total.toLocaleString() + ' downloads';
-      downloadTotalEl.hidden = false;
+      (downloadTotalEl.closest('[data-download-total-line]') || downloadTotalEl).hidden = false;
     }).catch(function () { /* leave the line hidden */ });
   }
 
