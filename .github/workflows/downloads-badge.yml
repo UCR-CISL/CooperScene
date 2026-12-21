@@ -1,0 +1,54 @@
+# Keeps the download badge of the README up to date: downloads on Hugging Face (dataset + model zoo)
+# plus the downloads counted on the earlier download page. The number is written to downloads.json
+# on the `badges` branch, which the badge reads.
+name: Downloads badge
+
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/downloads-badge.yml']
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: badges
+      - name: Count the downloads
+        run: |
+          python3 - <<'EOF'
+          import json, urllib.request
+
+          BEFORE = 812  # downloads counted before the data moved to Hugging Face
+
+          def hugging_face(kind):
+              url = f'https://huggingface.co/api/{kind}/cisl-hf/CooperScene?expand[]=downloadsAllTime'
+              return int(json.load(urllib.request.urlopen(url, timeout=60))['downloadsAllTime'])
+
+          n = BEFORE + hugging_face('datasets') + hugging_face('models')
+          if n >= 1e6:
+              text = f'{n / 1e6:.1f}M'
+          elif n >= 1e4:
+              text = f'{n / 1e3:.1f}k'
+          else:
+              text = f'{n:,}'
+          badge = {'schemaVersion': 1, 'label': 'downloads', 'message': text, 'color': 'blue'}
+          with open('downloads.json', 'w') as f:
+              json.dump(badge, f)
+              f.write('\n')
+          print(n, badge)
+          EOF
+      - name: Publish
+        run: |
+          if git diff --quiet; then echo "no change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -qam "Update the download count"
+          git push
