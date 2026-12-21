@@ -32,11 +32,6 @@ def load_splits(data_root: str) -> dict:
         return json.load(f)
 
 
-def data_version(data_root: str) -> str:
-    splits = load_splits(data_root)
-    return str(splits.get('data_version', splits.get('version', '')))
-
-
 def split_scenes(data_root: str, split: str
                  ) -> Optional[List[Tuple[str, str, Callable[[str], bool]]]]:
     """Scenes of a split as (scene, scene_dir, keep).

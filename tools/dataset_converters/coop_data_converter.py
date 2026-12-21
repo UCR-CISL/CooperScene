@@ -32,7 +32,7 @@ _HERE = osp.dirname(osp.abspath(__file__))
 sys.path.insert(0, _HERE)
 from data_converter import parse_cooperscene_vehicle, convert_pcd_to_bin  # noqa: E402
 from release_layout import (agent_dirs, camera_from_yaml,  # noqa: E402
-                            data_version, split_scenes)
+                            split_scenes)
 
 EGO_CANDIDATE_IDS = ('1', '2', '3')
 
@@ -245,7 +245,6 @@ def build_split(data_root: str, split: str, out_path: str,
             'categories': {'vehicle': 0},
             'dataset': 'CooperScene',
             'info_version': '1.0',
-            'data_version': data_version(data_root),
             'cooperative': True,
         },
     }, out_path)

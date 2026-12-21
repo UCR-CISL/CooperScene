@@ -23,7 +23,7 @@ from tqdm import tqdm
 import sys
 sys.path.insert(0, osp.dirname(osp.abspath(__file__)))
 from release_layout import (agent_dirs, camera_from_yaml,  # noqa: E402
-                            data_version, split_scenes)
+                            split_scenes)
 
 
 def get_rotation_matrix(roll: float, yaw: float, pitch: float) -> np.ndarray:
@@ -449,7 +449,6 @@ def create_cooperscene_infos(
                 'categories': {'vehicle': 0},  # Required by KittiMetric
                 'dataset': 'CooperScene',
                 'info_version': '1.0',
-                'data_version': data_version(data_root),
             }
         }
         out_path = osp.join(out_dir, f'cooperscene_infos_{out_split}.pkl')
