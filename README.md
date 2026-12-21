@@ -6,7 +6,7 @@
 
 ## News
 
-- **2026-12** New release on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene): 16 new scenes on freeways and ramps, in a parking lot and on local streets, 30 scenes in total. The poses, labels and camera calibration of the 14 intersection scenes were refined. All scenes can be viewed in the online [visualizer](https://cisl-hf-cooperscene-viewer.static.hf.space/).
+- **2026-12** New release on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene) with 30 scenes: 16 new scenes on freeways and ramps, in a parking lot and on local streets, and the 14 intersection scenes with refined poses, labels and camera calibration. All scenes can be viewed in the online [visualizer](https://cisl-hf-cooperscene-viewer.static.hf.space/).
 - **2026-07** 🎉 Paper accepted at **ECCV 2026** — selected as **Spotlight**!
 - **2026-07** Dataset publicly released
 
