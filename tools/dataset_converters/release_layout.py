@@ -36,8 +36,9 @@ def split_scenes(data_root: str, split: str
                  ) -> Optional[List[Tuple[str, str, Callable[[str], bool]]]]:
     """Scenes of a split as (scene, scene_dir, keep).
 
-    scene_dir is relative to data_root and keep(frame) tells whether a
-    frame belongs to the split. Returns None if the split does not exist.
+    scene_dir is the scene folder (two-digit scene number) relative to
+    data_root and keep(frame) tells whether a frame belongs to the split.
+    Returns None if the split does not exist.
     """
     splits = load_splits(data_root)
     key = _SPLIT_KEYS.get(split, split)
@@ -57,9 +58,12 @@ def split_scenes(data_root: str, split: str
             return any(a <= t <= b for a, b in rs)
         return keep
 
-    return [(scene, scene, make_keep(rs))
-            for scene, rs in sorted(ranges.items(), key=lambda x: int(x[0]))
-            if osp.isdir(osp.join(data_root, scene))]
+    scenes = []
+    for scene, rs in sorted(ranges.items(), key=lambda x: int(x[0])):
+        scene_dir = f'{int(scene):02d}'
+        if osp.isdir(osp.join(data_root, scene_dir)):
+            scenes.append((scene, scene_dir, make_keep(rs)))
+    return scenes
 
 
 def agent_dirs(scene_path: str) -> List[str]:

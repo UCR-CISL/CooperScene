@@ -107,7 +107,7 @@ cd $DATA_DIR && unzip -q mini.zip
 
 ```
 $DATA_DIR/
-├── 1/ ... 30/                    scene id
+├── 01/ ... 30/                   scene id
 │   ├── 0/  1/  2/  3/            agent id (0 = infrastructure, 1 - 3 = CAVs)
 │   │   ├── <frame>.pcd           LiDAR point cloud
 │   │   ├── <frame>_camera0.png   camera image
