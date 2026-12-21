@@ -1,6 +1,6 @@
 # CooperScene: Multi-Modal Cooperative Autonomy Benchmark with C-V2X Communication Characterization
 
-**🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo 🤗**](https://huggingface.co/cisl-hf/CooperScene)
+**🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo 🤗**](https://huggingface.co/cisl-hf/CooperScene) &nbsp;|&nbsp; [**Download 🤗**](https://huggingface.co/datasets/cisl-hf/CooperScene#download) &nbsp;|&nbsp; [**Visualizer**](https://cisl-hf-cooperscene-viewer.static.hf.space/)
 
 ![Demo](assets/demo.gif)
 
