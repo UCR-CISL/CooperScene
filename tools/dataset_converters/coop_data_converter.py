@@ -1,9 +1,8 @@
 """Build CooperScene train+val coop pkls with infra agent 0 as cooperator
 but only vehicles 1/2/3 ever taking the ego role.
 
-Reads either release layout (see release_layout.py):
-    v1  <data_root>/{train,validate,test}/<scene>/<agent>/<frame>.{pcd,yaml}
-    v2  <data_root>/<scene>/<agent>/<frame>.{pcd,yaml} + <data_root>/splits.json
+Reads (see release_layout.py):
+    <data_root>/<scene>/<agent>/<frame>.{pcd,yaml} + <data_root>/splits.json
 Writes (to --out-dir, default <data_root>):
     cooperscene_coop_infos_train.pkl
     cooperscene_coop_infos_val.pkl
@@ -13,8 +12,8 @@ Each (scenario, timestamp) produces 3 samples — one per vehicle ego, with
 the other 2 vehicles + agent 0 (infra) as cooperators.
 
 Usage:
-    python tools/dataset_converters/cooperscene_train_val_converter.py \
-        --data-root /workspace/data/Cooperscene/release/250928_cooperscene
+    python tools/dataset_converters/coop_data_converter.py \
+        --data-root data/cooperscene
 """
 import argparse
 import os
@@ -33,7 +32,7 @@ _HERE = osp.dirname(osp.abspath(__file__))
 sys.path.insert(0, _HERE)
 from data_converter import parse_cooperscene_vehicle, convert_pcd_to_bin  # noqa: E402
 from release_layout import (agent_dirs, camera_from_yaml,  # noqa: E402
-                            data_version, load_splits, split_scenes)
+                            data_version, split_scenes)
 
 EGO_CANDIDATE_IDS = ('1', '2', '3')
 
@@ -42,72 +41,16 @@ EGO_CANDIDATE_IDS = ('1', '2', '3')
 COM_RANGE = 70.0
 
 
-# Camera calibration of the v1 release (v2 has it in every frame yaml).
-# Source: SensorPlatform/utils/constants.py (CALIBRATION).
-# `intrinsic` is the 3x3 pinhole matrix; `T_lidar_to_cam` is the 4x4
-# lidar->camera transform already in CV convention (X right, Y down,
-# Z forward), so no CARLA->CV swap is needed.
-AGENT_CALIBRATION = {
-    '1': {
-        'intrinsic': [
-            [1810.6983377214349, 0.0, 970.0037900558976],
-            [0.0, 1808.4746114412712, 526.7243033929532],
-            [0.0, 0.0, 1.0],
-        ],
-        'lidar2cam': [
-            [ 1.97675856e-02, -9.98998871e-01, -4.01310140e-02, -1.14236290e-04],
-            [-4.47204289e-02,  3.92152089e-02, -9.98229558e-01, -1.75248879e-01],
-            [ 9.98803948e-01,  2.15272644e-02, -4.39004680e-02, -5.25987245e-02],
-            [ 0.0, 0.0, 0.0, 1.0],
-        ],
-    },
-    '2': {
-        'intrinsic': [
-            [1807.294188309111, 0.0, 959.1274184107824],
-            [0.0, 1805.1344921703185, 562.0235332672737],
-            [0.0, 0.0, 1.0],
-        ],
-        'lidar2cam': [
-            [ 0.00383388, -0.99998521, -0.00385735, -0.0013977],
-            [-0.00271154,  0.00384697, -0.99998892, -0.23015363],
-            [ 0.99998897,  0.0038443,  -0.00269675, -0.07767752],
-            [ 0.0, 0.0, 0.0, 1.0],
-        ],
-    },
-    '3': {
-        'intrinsic': [
-            [1814.1641900346326, 0.0, 951.718698093622],
-            [0.0, 1812.1352460466578, 568.1954332460546],
-            [0.0, 0.0, 1.0],
-        ],
-        'lidar2cam': [
-            [ 0.064023,   -0.99792386, -0.00700149, -0.00332843],
-            [-0.01444825,  0.00608825, -0.99987708, -0.26612881],
-            [ 0.99784383,  0.06411629, -0.01402846, -0.0864176],
-            [ 0.0, 0.0, 0.0, 1.0],
-        ],
-    },
-}
-
-
 def _extract_images_for_ts(meta, scene_dir, agent_id, timestamp,
-                           data_root, calib_in_yaml):
+                           data_root):
     """Per-agent `images` dict (img_path, lidar2cam, cam2img). CooperScene
-    ships front camera frames as `<ts>_camera0.png` for agents {1, 2, 3}.
-    The calibration comes from the frame yaml (v2) or from
-    `AGENT_CALIBRATION` (v1)."""
+    ships front camera frames as `<ts>_camera0.png` for agents {1, 2, 3},
+    with the calibration in `camera0` of the frame yaml."""
     images = {}
-    distortion = None
-    if calib_in_yaml:
-        cam = meta.get('camera0')
-        if not cam or 'extrinsic' not in cam or 'intrinsic' not in cam:
-            return images
-        lidar2cam, cam2img, distortion = camera_from_yaml(cam)
-    else:
-        calib = AGENT_CALIBRATION.get(str(agent_id))
-        if calib is None:
-            return images
-        lidar2cam, cam2img = calib['lidar2cam'], calib['intrinsic']
+    cam = meta.get('camera0')
+    if not cam or 'extrinsic' not in cam or 'intrinsic' not in cam:
+        return images
+    lidar2cam, cam2img, distortion = camera_from_yaml(cam)
     cam_img_filename = f'{timestamp}_camera0.png'
     cam_img_path = osp.join(
         data_root, scene_dir, agent_id, cam_img_filename)
@@ -130,7 +73,6 @@ def build_split(data_root: str, split: str, out_path: str,
     if scenes is None:
         print(f'  SKIP {split}, not found')
         return 0
-    calib_in_yaml = load_splits(data_root) is not None
 
     # group: {(scenario, timestamp): [(yaml_path, agent_id)]}
     groups = defaultdict(list)
@@ -211,8 +153,7 @@ def build_split(data_root: str, split: str, out_path: str,
                     continue
 
             images = _extract_images_for_ts(
-                meta, scene_dir, agent_id, timestamp, data_root,
-                calib_in_yaml)
+                meta, scene_dir, agent_id, timestamp, data_root)
             agent_data.append({
                 'agent_id': agent_id,
                 'ego_pose': pose,

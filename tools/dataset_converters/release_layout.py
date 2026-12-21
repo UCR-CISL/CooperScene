@@ -1,7 +1,6 @@
-"""Folder layout of the CooperScene releases, shared by the converters.
+"""Folder layout of CooperScene, shared by the converters.
 
-v1: <data_root>/<split>/<scene>/<agent>/<frame>.{pcd,yaml}
-v2: <data_root>/<scene>/<agent>/<frame>.{pcd,yaml} and <data_root>/splits.json
+<data_root>/<scene>/<agent>/<frame>.{pcd,yaml} and <data_root>/splits.json
 """
 import json
 import os
@@ -23,20 +22,19 @@ CARLA_TO_CV_CAM = np.array([
 ], dtype=np.float64)
 
 
-def load_splits(data_root: str) -> Optional[dict]:
-    """Content of splits.json (v2), or None (v1)."""
+def load_splits(data_root: str) -> dict:
+    """Content of <data_root>/splits.json."""
     p = osp.join(data_root, 'splits.json')
     if not osp.exists(p):
-        return None
+        raise FileNotFoundError(
+            f'{p} not found: --data-root has to be the dataset folder')
     with open(p, 'r') as f:
         return json.load(f)
 
 
 def data_version(data_root: str) -> str:
     splits = load_splits(data_root)
-    if splits is None:
-        return '1.0'
-    return str(splits.get('data_version', splits.get('version', '2')))
+    return str(splits.get('data_version', splits.get('version', '')))
 
 
 def split_scenes(data_root: str, split: str
@@ -47,14 +45,6 @@ def split_scenes(data_root: str, split: str
     frame belongs to the split. Returns None if the split does not exist.
     """
     splits = load_splits(data_root)
-    if splits is None:
-        split_path = osp.join(data_root, split)
-        if not osp.isdir(split_path):
-            return None
-        return [(d, osp.join(split, d), lambda frame: True)
-                for d in sorted(os.listdir(split_path))
-                if osp.isdir(osp.join(split_path, d))]
-
     key = _SPLIT_KEYS.get(split, split)
     if key not in splits:
         return None
