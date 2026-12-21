@@ -6,9 +6,9 @@
 
 ## News
 
-- **2026-12** **CooperScene v2** released on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene): 30 scenes at intersections, highway ramps, parking lots and local streets. The 14 intersection scenes of v1 were refined with new poses, labels and camera calibration. v1 is no longer maintained. The code reads both versions, see [Dataset versions](#dataset-versions).
+- **2026-12** New release on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene): 16 new scenes on freeways and ramps, in a parking lot and on local streets, 30 scenes in total. The poses, labels and camera calibration of the 14 intersection scenes were refined. All scenes can be viewed in the online [visualizer](https://cisl-hf-cooperscene-viewer.static.hf.space/).
 - **2026-07** 🎉 Paper accepted at **ECCV 2026** — selected as **Spotlight**!
-- **2026-07** Dataset publicly released on the [Data Portal](https://data.ucr.edu/datasets/cooperscene/)
+- **2026-07** Dataset publicly released
 
 ## Overview
 
@@ -19,7 +19,7 @@ all equipped with multi-modal sensors and commercial off-the-shelf C-V2X
 communication radios, interacting across diverse real-world traffic scenarios:
 a signalized intersection, a highway drive with ramps, a parking lot and a local street.
 
-### Key highlights (v2)
+### Key highlights
 
 - **30 scenes**, **15,901** frames at 10 Hz: 14 intersection scenes (infrastructure + 3 CAVs), 7 highway / ramp scenes (2 CAVs), 5 parking-lot and 4 local-street scenes (3 CAVs)
 - **50K** LiDAR sweeps and **44K** camera images
@@ -30,10 +30,10 @@ a signalized intersection, a highway drive with ramps, a parking lot and a local
 
 ### What this repo provides
 
-Code to train and evaluate cooperative 3D detection on CooperScene, for both dataset versions:
+Code to train and evaluate cooperative 3D detection on CooperScene:
 
 - **Detection baselines**: 6 cooperative detectors and 4 BEVFusion variants, each as a config and a pretrained checkpoint in the
-  [Hugging Face model zoo](https://huggingface.co/cisl-hf/CooperScene). The checkpoints and numbers of the paper are for v1. The v2 benchmark is coming soon.
+  [Hugging Face model zoo](https://huggingface.co/cisl-hf/CooperScene). The checkpoints and numbers are those of the paper (14 intersection scenes). The benchmark on all 30 scenes is coming soon.
 - **Training and evaluation pipeline**: every model shares the same data loader, coordinate conventions and BEV / 3D AP metric.
 - **C-V2X network-aware evaluation**: any model can be evaluated under a C-V2X bandwidth limit (the shared features are sent at 1.6 Mbit/s,
   which delays the data of the other agents) as well as with unlimited bandwidth.
@@ -43,8 +43,8 @@ Code to train and evaluate cooperative 3D detection on CooperScene, for both dat
 
 ## Model Zoo — Cooperative 3D Detection
 
-> The numbers of this section and of [Benchmark Result](#benchmark-result) are those of the paper, on **CooperScene v1** (scenes 1 - 14 with the labels of the first release).
-> The v2 benchmark (all 30 scenes) is coming soon. Its tables and checkpoints will be added here.
+> The numbers of this section and of [Benchmark Result](#benchmark-result) are those of the paper: the 14 intersection scenes, before their poses and labels were refined.
+> The benchmark on all 30 scenes is coming soon. Its tables and checkpoints will be added here.
 
 All models are trained on the CooperScene **train** split and evaluated on the
 **test** split in the all-agent setting (ego + 2 CAVs + RSU, `V+2V+I`), reported
@@ -83,18 +83,6 @@ python tools/test.py assets/ermvp/ermvp.py assets/ermvp/ermvp.pth
 ---
 
 ## Data Download & Preparation
-
-### Dataset versions
-
-| | v1 (2026-07) | v2 (2026-12) |
-|---|---|---|
-| scenes | 14 (intersection) | 30 (intersection, highway, ramps, parking lot, local street) |
-| extra files | `metadata.json` | `metadata.json`, `labels_global/`, `calibration.json`, `enu_origin.json`, raw GNSS / INS and C-V2X logs |
-| poses, labels of scenes 1 - 14 | first release | re-estimated poses, re-annotated and reviewed labels |
-
-**The code of this repository reads both.**
-v1 stays available for reproducing the numbers of the paper but is no longer maintained. New work should use v2.
-Results on scenes 1 - 14 are **not** comparable between v1 and v2 (different poses and labels).
 
 ### Download
 
@@ -135,21 +123,11 @@ All poses and boxes are in **ENU** (one origin per location), in the OPV2V conve
 are global. A box is brought into the LiDAR frame of an agent with the inverse of that agent's `lidar_pose`.
 Scenes 15 - 21 have two vehicles and scenes 15 - 30 no infrastructure unit, so the number of agents of a sample varies between 2 and 4.
 
-<details><summary>v1 layout</summary>
-
-```
-cooperscene/                          v1
-├── train/ validate/ test/
-│   └── <scene>/<agent>/<tick>.{pcd,yaml}, <tick>_camera0.png, metadata.json
-└── mcap/<scene>.mcap
-```
-</details>
-
 ### Data preparation
 
 All models run on the mmengine pipeline and need `.pkl` index files plus `.bin`
 point clouds. Run the converter **once** with `--convert-pcd` and drop the flag on later runs.
-`--data-root` is the dataset folder (v2: contains `splits.json`, v1: contains `train/`, `validate/`, `test/`).
+`--data-root` is the dataset folder (the one with `splits.json`).
 `--out-dir` (default: the data root) receives the index files, `--bin-dir` (default: next to every `.pcd`) the point clouds.
 
 ```bash
@@ -286,7 +264,7 @@ Common parameters you'll override most often:
 |---|---|
 | `train_dataloader.batch_size` | per-GPU batch (default 4) |
 | `train_dataloader.num_workers` | worker processes (default 4) |
-| `*_dataloader.dataset.data_root` | dataset root (v2: the folder with `splits.json`, v1: the folder with `train/`, `validate/`, `test/`, default `data/cooperscene`) |
+| `*_dataloader.dataset.data_root` | dataset root (the folder with `splits.json`, default `data/cooperscene`) |
 | `*_dataloader.dataset.ann_file` | `.pkl` index for that split (e.g. `cooperscene_coop_infos_val.pkl`) |
 | `optim_wrapper.optimizer.lr` | base learning rate (per-config) |
 | `train_cfg.max_epochs` | total epochs (per-config) |
@@ -378,7 +356,7 @@ over C-V2X. **Bold** marks the best result per column within each method.
 
 ## Coming soon
 
-- **v2 model zoo**: benchmark tables and checkpoints trained on all 30 scenes
+- **Model zoo for all 30 scenes**: benchmark tables and checkpoints
 - **HD map** annotations
 - **Occupancy** labels
 
