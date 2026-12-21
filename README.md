@@ -1,12 +1,12 @@
 # CooperScene: Multi-Modal Cooperative Autonomy Benchmark with C-V2X Communication Characterization
 
-**🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo**](https://huggingface.co/cisl-hf/CooperScene) &nbsp;|&nbsp; [**Visualizer**](https://cisl-hf-cooperscene-viewer.static.hf.space/) &nbsp;|&nbsp; [**Data Download**](https://huggingface.co/datasets/cisl-hf/CooperScene#download) <picture><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUCR-CISL%2FCooperScene%2Fbadges%2Fdownloads.json" alt="downloads" align="absmiddle"></picture>
+**🏆 ECCV 2026 (Spotlight)** &nbsp;|&nbsp; [**arXiv**](https://arxiv.org/abs/2606.31219) &nbsp;|&nbsp; [**Project Website**](https://cisl.ucr.edu/CooperScene) &nbsp;|&nbsp; [**Model Zoo**](https://huggingface.co/cisl-hf/CooperScene) &nbsp;|&nbsp; [**Visualizer**](https://huggingface.co/spaces/cisl-hf/CooperScene-viewer) &nbsp;|&nbsp; [**Data Download**](https://huggingface.co/datasets/cisl-hf/CooperScene#download) <picture><img src="https://img.shields.io/endpoint?url=https%3A%2F%2Fraw.githubusercontent.com%2FUCR-CISL%2FCooperScene%2Fbadges%2Fdownloads.json" alt="downloads" align="absmiddle"></picture>
 
 ![Demo](assets/demo.gif)
 
 ## News
 
-- **2026-12** New release on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene) with 30 scenes: 16 new scenes on freeways and ramps, in a parking lot and on local streets, and the 14 intersection scenes with refined poses, labels and camera calibration. All scenes can be viewed in the online [visualizer](https://cisl-hf-cooperscene-viewer.static.hf.space/).
+- **2026-12** New release on [Hugging Face](https://huggingface.co/datasets/cisl-hf/CooperScene) with 30 scenes: 16 new scenes on freeways and ramps, in a parking lot and on local streets, and the 14 intersection scenes with refined poses, labels and camera calibration. All scenes can be viewed in the online [visualizer](https://huggingface.co/spaces/cisl-hf/CooperScene-viewer).
 - **2026-07** 🎉 Paper accepted at **ECCV 2026** — selected as **Spotlight**!
 - **2026-07** Dataset publicly released
 
