@@ -247,48 +247,27 @@ document.addEventListener('DOMContentLoaded', function () {
     refresh();
   });
 
-  // --- Download click counter (Abacus, free key-value counter API) ---
-  // One remark shows the sum across all download buttons rather than a
-  // separate count per card.
-  var COUNTER_API = 'https://abacus.jasoncameron.dev';
-  var COUNTER_NAMESPACE = 'ucr-cisl-cooperscene';
-  var downloadCounts = {};
-
-  function renderDownloadTotal() {
-    var el = document.querySelector('[data-download-total]');
-    var keys = Object.keys(downloadCounts);
-    if (!el || keys.length === 0) return;
-    var total = keys.reduce(function (sum, key) { return sum + downloadCounts[key]; }, 0);
-    el.textContent = total.toLocaleString() + (total === 1 ? ' download' : ' downloads');
-  }
-
-  // Fetch each button's current count on load and render their sum
-  document.querySelectorAll('[data-download-counter]').forEach(function (link) {
-    var key = link.getAttribute('data-download-counter');
-    fetch(COUNTER_API + '/get/' + COUNTER_NAMESPACE + '/download-' + key)
-      .then(function (res) { return res.json(); })
-      .then(function (data) {
-        downloadCounts[key] = typeof data.value === 'number' ? data.value : 0;
-        renderDownloadTotal();
-      })
-      .catch(function () { /* counting is best-effort; leave the total as-is */ });
-  });
-
-  // Increment on click and refresh the displayed total
-  document.querySelectorAll('[data-download-counter]').forEach(function (link) {
-    link.addEventListener('click', function () {
-      var key = link.getAttribute('data-download-counter');
-      fetch(COUNTER_API + '/hit/' + COUNTER_NAMESPACE + '/download-' + key, {
-        keepalive: true
-      })
+  // --- Download total ---
+  // Downloads on Hugging Face (dataset + model zoo, public API) plus the downloads
+  // counted on the earlier download page. Shown only if both requests succeed.
+  var DOWNLOADS_BEFORE = 812;
+  var HF_REPOS = ['datasets/cisl-hf/CooperScene', 'models/cisl-hf/CooperScene'];
+  var downloadTotalEl = document.querySelector('[data-download-total]');
+  if (downloadTotalEl) {
+    Promise.all(HF_REPOS.map(function (repo) {
+      return fetch('https://huggingface.co/api/' + repo + '?expand[]=downloadsAllTime')
         .then(function (res) { return res.json(); })
-        .then(function (data) {
-          downloadCounts[key] = typeof data.value === 'number' ? data.value : (downloadCounts[key] || 0) + 1;
-          renderDownloadTotal();
-        })
-        .catch(function () { /* counting is best-effort; never block the download */ });
-    });
-  });
+        .then(function (data) { return data.downloadsAllTime; });
+    })).then(function (counts) {
+      var total = DOWNLOADS_BEFORE;
+      for (var i = 0; i < counts.length; i++) {
+        if (typeof counts[i] !== 'number') return;
+        total += counts[i];
+      }
+      downloadTotalEl.textContent = total.toLocaleString() + ' downloads';
+      downloadTotalEl.hidden = false;
+    }).catch(function () { /* leave the line hidden */ });
+  }
 
   // --- Copy BibTeX ---
   var copyBtns = document.querySelectorAll('.copy-btn');
