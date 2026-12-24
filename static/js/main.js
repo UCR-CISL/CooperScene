@@ -251,6 +251,8 @@ document.addEventListener('DOMContentLoaded', function () {
   // Downloads on Hugging Face (dataset + model zoo, public API) plus the downloads
   // counted on the earlier download page. Shown only if both requests succeed.
   var DOWNLOADS_BEFORE = 812;
+  // Requests of the online visualizer that Hugging Face counted as dataset downloads in December 2026.
+  var NOT_DOWNLOADS = 500;
   var HF_REPOS = ['datasets/cisl-hf/CooperScene', 'models/cisl-hf/CooperScene'];
   var downloadTotalEl = document.querySelector('[data-download-total]');
   if (downloadTotalEl) {
@@ -259,7 +261,7 @@ document.addEventListener('DOMContentLoaded', function () {
         .then(function (res) { return res.json(); })
         .then(function (data) { return data.downloadsAllTime; });
     })).then(function (counts) {
-      var total = DOWNLOADS_BEFORE;
+      var total = DOWNLOADS_BEFORE - NOT_DOWNLOADS;
       for (var i = 0; i < counts.length; i++) {
         if (typeof counts[i] !== 'number') return;
         total += counts[i];
