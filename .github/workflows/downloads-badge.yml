@@ -27,12 +27,14 @@ jobs:
           import json, urllib.request
 
           BEFORE = 812  # downloads counted before the data moved to Hugging Face
+          # requests of the online visualizer that Hugging Face counted as dataset downloads in December 2026
+          NOT_DOWNLOADS = 500
 
           def hugging_face(kind):
               url = f'https://huggingface.co/api/{kind}/cisl-hf/CooperScene?expand[]=downloadsAllTime'
               return int(json.load(urllib.request.urlopen(url, timeout=60))['downloadsAllTime'])
 
-          n = BEFORE + hugging_face('datasets') + hugging_face('models')
+          n = BEFORE + hugging_face('datasets') + hugging_face('models') - NOT_DOWNLOADS
           if n >= 1e6:
               text = f'{n / 1e6:.1f}M'
           elif n >= 1e4:
